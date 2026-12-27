@@ -34,8 +34,9 @@ that ran with `--dangerously-skip-permissions`:
   never `--dangerously-skip-permissions`), deny rules and a path guard hook
   for `.github/` and `.claude/` (`.claude/ci-settings.json`), only trusted
   issue text, harden-runner on every agent job, a reviewer that reads CI
-  instead of running PR-controlled code, a deterministic hold for
-  sensitive paths, and unfinished work saved to a draft PR.
+  instead of running PR-controlled code, a guard run that
+  judges sensitive paths before anything can merge (since 2026-12-27; the
+  owner is asked only when it objects), and unfinished work saved to a draft PR.
 - **Every action pinned by commit SHA**, updated by Dependabot after a
   cooldown.
 - Models are picked by alias (`opus`, `sonnet`, `haiku`), not by pinned
