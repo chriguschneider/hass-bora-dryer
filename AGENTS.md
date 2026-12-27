@@ -224,7 +224,8 @@ The agent workflows tell the agent to stop rather than break one of these.
   or an agent.
 - Neither folder ships: the release zip contains only
   `custom_components/bora_dryer/`. A PR touching `tools/` or `firmware/`
-  is always held for a human by the reviewer.
+  goes through the guard, which objects unless the issue asks for exactly
+  that and no binary or vendor document is added.
 
 ### Release procedure
 
