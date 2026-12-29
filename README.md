@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/chriguschneider/hass-bora-dryer?color=yellow" /></a>
-  <a href="https://hacs.xyz/"><img alt="HACS Custom" src="https://img.shields.io/badge/HACS-Custom-orange.svg" /></a>
+  <a href="https://hacs.xyz/"><img alt="HACS Default" src="https://img.shields.io/badge/HACS-Default-41BDF5.svg" /></a>
   <a href="https://github.com/chriguschneider/hass-bora-dryer/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/chriguschneider/hass-bora-dryer" /></a>
   <a href="https://github.com/chriguschneider/hass-bora-dryer/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/chriguschneider/hass-bora-dryer/ci.yml?branch=master&label=CI" /></a>
   <img alt="Home Assistant 2024.12+" src="https://img.shields.io/badge/Home%20Assistant-2024.12%2B-blue.svg" />
@@ -140,18 +140,15 @@ can show it.
 
 ## Installation
 
-### HACS (custom repository)
+The integration is listed in the default store of [HACS](https://hacs.xyz/),
+so no custom repository is needed.
+
+1. In HACS, search for **BORA Raumluft-Wäschetrockner**, open it and **download** it.
+2. **Restart Home Assistant.**
+3. Go to **Settings → Devices & Services → Add Integration → BORA
+   Raumluft-Wäschetrockner** and enter the IP address of your BORA.
 
 **One-click:** [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=chriguschneider&category=integration&repository=hass-bora-dryer)
-
-Or manually:
-
-1. In HACS, open **⋮ → Custom repositories**.
-2. Add `https://github.com/chriguschneider/hass-bora-dryer` with category
-   **Integration**.
-3. Install **BORA Raumluft-Wäschetrockner** and **restart Home Assistant**.
-4. Go to **Settings → Devices & Services → Add Integration → BORA
-   Raumluft-Wäschetrockner** and enter the IP address of your BORA.
 
 > 💡 Give the BORA a static IP (DHCP reservation) in your router so the
 > integration keeps finding it after a reboot.
