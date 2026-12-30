@@ -14,6 +14,10 @@ commits.
 
 ## [Unreleased]
 
+### Changed
+
+- **New icon.** The integration has its own icon, laundry on a line, instead of the manufacturer's logo. It shows under *Settings → Devices & services* after a restart; if the old one stays, clear the browser cache.
+
 ## [v0.9.1] — 2026-11-28
 
 ![The BORA logo looks the same as before; only the image files now come in the sizes Home Assistant expects.](https://raw.githubusercontent.com/chriguschneider/hass-bora-dryer/master/images/brand-logo-sizes.png)
