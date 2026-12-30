@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/chriguschneider/hass-bora-dryer/master/custom_components/bora_dryer/brand/logo.png" alt="BORA dryer integration logo" width="160" />
+  <img src="https://raw.githubusercontent.com/chriguschneider/hass-bora-dryer/master/images/icon.svg" alt="BORA dryer integration icon: laundry on a line" width="120" />
 </p>
 
 <h1 align="center">Roth-Kippe BORA — Home Assistant integration</h1>
