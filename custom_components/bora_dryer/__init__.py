@@ -6,9 +6,9 @@ import logging
 from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
 
 from .const import DOMAIN
 from .coordinator import (
@@ -16,6 +16,7 @@ from .coordinator import (
     FILTER_NOTIFICATION_ID,
     BoraDataUpdateCoordinator,
 )
+from .entity import device_identifier, identity_fields_from_poll
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -47,6 +48,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
+    # Entities register the device during setup above. If that happened while
+    # the dryer was off, model, firmware and serial number were left unset;
+    # the next successful poll fills them in. A failed poll does not.
+    @callback
+    def _async_fill_device_registry() -> None:
+        if not coordinator.last_update_success:
+            return
+        fields = identity_fields_from_poll(coordinator.data)
+        if not fields:
+            return
+        registry = dr.async_get(hass)
+        device = registry.async_get_device(
+            identifiers={(DOMAIN, device_identifier(coordinator))}
+        )
+        if device is None:
+            return
+        registry.async_update_device(device.id, **fields)
+
+    entry.async_on_unload(coordinator.async_add_listener(_async_fill_device_registry))
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
 

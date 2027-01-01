@@ -3,6 +3,8 @@
 Covers the behaviour of v0.3.2 (setup tolerates an offline device), v0.5.1
 (operation `Off` / drying off while unreachable), v0.6.0 (fallback sensors)
 and v0.8.0 (last values survive a restart, the Display stays available).
+The device registry keeps model, firmware and serial number across a reload
+while the dryer is off, and gains them on the first successful poll.
 """
 
 from __future__ import annotations
@@ -12,6 +14,7 @@ from collections.abc import Callable
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, State
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -42,6 +45,12 @@ def state(hass: HomeAssistant, platform: str, key: str) -> str:
 async def _refresh(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     await hass.data[DOMAIN][entry.entry_id].async_refresh()
     await hass.async_block_till_done()
+
+
+def _device(hass: HomeAssistant) -> dr.DeviceEntry:
+    found = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, DEVICE_ID)})
+    assert found is not None
+    return found
 
 
 async def test_setup_succeeds_while_device_is_off(
@@ -183,3 +192,108 @@ async def test_camera_serves_no_image_while_off(
         if e.entity_id == entity_id(hass, "camera", "lcd")
     )
     assert await camera.async_camera_image() is None
+
+
+async def test_registry_keeps_identity_when_reloaded_while_off(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    switch_device: Callable[..., None],
+) -> None:
+    """A restart or reload while the dryer is off must not wipe the device page."""
+    switch_device(True)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert _device(hass).model == "BORA 410"
+    assert _device(hass).sw_version == "1.0.006"
+    assert _device(hass).serial_number == DEVICE_ID
+
+    switch_device(False)
+    assert await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert config_entry.state is ConfigEntryState.LOADED
+    device = _device(hass)
+    assert device.model == "BORA 410"
+    assert device.sw_version == "1.0.006"
+    assert device.serial_number == DEVICE_ID
+
+
+async def test_registry_gains_identity_after_first_successful_poll(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    switch_device: Callable[..., None],
+) -> None:
+    """Setup while off leaves the fields empty; the first good poll fills them."""
+    switch_device(False)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert config_entry.state is ConfigEntryState.LOADED
+    device = _device(hass)
+    assert device.model is None
+    assert device.sw_version is None
+    assert device.serial_number is None
+
+    switch_device(True)
+    await _refresh(hass, config_entry)
+
+    device = _device(hass)
+    assert device.model == "BORA 410"
+    assert device.sw_version == "1.0.006"
+    assert device.serial_number == DEVICE_ID
+
+
+async def test_failed_poll_after_setup_while_off_writes_no_identity(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    switch_device: Callable[..., None],
+) -> None:
+    """A poll that fails again leaves the registry fields untouched."""
+    switch_device(False)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    await _refresh(hass, config_entry)
+
+    device = _device(hass)
+    assert device.model is None
+    assert device.sw_version is None
+    assert device.serial_number is None
+
+
+async def test_registry_keeps_identity_when_pages_lack_it(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    switch_device: Callable[..., None],
+) -> None:
+    """A page that answers without the fields must not erase them."""
+    switch_device(True)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    switch_device(True, info="<html></html>")
+    await _refresh(hass, config_entry)
+    assert await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    device = _device(hass)
+    assert device.model == "BORA 410"
+    assert device.sw_version == "1.0.006"
+    assert device.serial_number == DEVICE_ID
+
+
+async def test_registry_listener_is_removed_on_unload(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    switch_device: Callable[..., None],
+) -> None:
+    """Unloading leaves nothing subscribed to the old coordinator."""
+    switch_device(True)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = hass.data[DOMAIN][config_entry.entry_id]
+
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert not coordinator._listeners
