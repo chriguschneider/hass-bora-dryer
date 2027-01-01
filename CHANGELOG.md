@@ -18,6 +18,10 @@ commits.
 
 - **New icon.** The integration has its own icon, laundry on a line, instead of the manufacturer's logo. It shows under *Settings → Devices & services* after a restart; if the old one stays, clear the browser cache.
 
+### Fixed
+
+- The device page keeps the model, firmware and serial number when Home Assistant restarts or the integration reloads while the dryer is off. If the dryer was off during setup, those fields fill in on the first successful poll.
+
 ## [v0.9.1] — 2026-11-28
 
 ![The BORA logo looks the same as before; only the image files now come in the sizes Home Assistant expects.](https://raw.githubusercontent.com/chriguschneider/hass-bora-dryer/master/images/brand-logo-sizes.png)
