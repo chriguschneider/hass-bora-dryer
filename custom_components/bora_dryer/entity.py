@@ -50,15 +50,14 @@ class BoraEntity(CoordinatorEntity[BoraDataUpdateCoordinator]):
         super().__init__(coordinator)
 
         host = coordinator.entry.data["host"]
-        info = DeviceInfo(
+        self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, device_identifier(coordinator))},
             manufacturer="roth-kippe ag",
             name=coordinator.entry.data.get("name", "BORA"),
             configuration_url=f"http://{host}/",
             via_device=_resolve_via_device(coordinator),
+            **identity_fields_from_poll(coordinator.data),
         )
-        info.update(identity_fields_from_poll(coordinator.data))
-        self._attr_device_info = info
 
 
 def _resolve_via_device(
