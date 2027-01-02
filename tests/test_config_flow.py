@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from homeassistant import config_entries
 from homeassistant.const import CONF_HOST, CONF_NAME
 from homeassistant.core import HomeAssistant
@@ -174,3 +175,30 @@ async def test_missing_device_id_falls_back_to_host(
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["result"].unique_id == HOST
+
+
+@pytest.mark.parametrize(
+    ("page", "error"),
+    [
+        ({"status": 404}, "cannot_connect"),
+        ({"text": "<html><body>router</body></html>"}, "not_a_bora"),
+    ],
+)
+async def test_form_keeps_the_input_after_an_error(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    page: dict,
+    error: str,
+) -> None:
+    aioclient_mock.get("http://192.0.2.99/info.html", **page)
+    result = await _start(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: "192.0.2.99", CONF_NAME: "Basement"}
+    )
+
+    assert result["errors"] == {"base": error}
+    suggested = {
+        str(key): key.description["suggested_value"]
+        for key in result["data_schema"].schema
+    }
+    assert suggested == {CONF_HOST: "192.0.2.99", CONF_NAME: "Basement"}

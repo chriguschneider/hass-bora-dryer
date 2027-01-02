@@ -108,7 +108,10 @@ class BoraConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="user",
-            data_schema=USER_SCHEMA,
+            # Keeps what was typed when the form is shown again after an error.
+            data_schema=self.add_suggested_values_to_schema(
+                USER_SCHEMA, user_input or {}
+            ),
             errors=errors,
         )
 

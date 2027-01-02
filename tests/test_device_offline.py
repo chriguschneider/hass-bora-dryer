@@ -147,8 +147,9 @@ async def test_last_values_survive_a_restart_with_the_device_off(
 async def test_fallback_sensors_report_while_device_is_off(
     hass: HomeAssistant, switch_device: Callable[..., None]
 ) -> None:
-    hass.states.async_set("sensor.room_temperature", "19.0")
-    hass.states.async_set("sensor.room_humidity", "61")
+    celsius = {"unit_of_measurement": "°C"}
+    hass.states.async_set("sensor.room_temperature", "19.0", celsius)
+    hass.states.async_set("sensor.room_humidity", "61", {"unit_of_measurement": "%"})
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id=DEVICE_ID,
@@ -172,7 +173,7 @@ async def test_fallback_sensors_report_while_device_is_off(
     assert state(hass, "sensor", "humidity") == "61.0"
 
     # The external sensor is followed without waiting for a poll.
-    hass.states.async_set("sensor.room_temperature", "18.5")
+    hass.states.async_set("sensor.room_temperature", "18.5", celsius)
     await hass.async_block_till_done()
     assert state(hass, "sensor", "temperature") == "18.5"
 

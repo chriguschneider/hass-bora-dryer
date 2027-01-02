@@ -20,7 +20,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import CAMERA_CACHE_SECONDS, DOMAIN, HTTP_TIMEOUT
+from .const import (
+    CAMERA_CACHE_SECONDS,
+    CAMERA_STALE_SECONDS,
+    DOMAIN,
+    HTTP_TIMEOUT,
+)
 from .coordinator import BoraDataUpdateCoordinator
 from .entity import BoraEntity
 
@@ -85,17 +90,23 @@ class BoraLcdCamera(BoraEntity, Camera):
                     bmp = await resp.read()
             except (aiohttp.ClientError, asyncio.TimeoutError) as err:
                 _LOGGER.warning("Failed to fetch BORA LCD image: %s", err)
-                return self._cached_png
+                return self._last_picture()
 
             try:
                 png = await self.hass.async_add_executor_job(_bmp_to_png, bmp)
             except Exception as err:  # noqa: BLE001 - Pillow may raise many subclasses
                 _LOGGER.warning("Failed to convert BORA LCD BMP to PNG: %s", err)
-                return self._cached_png
+                return self._last_picture()
 
             self._cached_png = png
             self._cached_at = now
             return png
+
+    def _last_picture(self) -> bytes | None:
+        """The last good picture, unless it has become too old to show."""
+        if time.monotonic() - self._cached_at > CAMERA_STALE_SECONDS:
+            self._cached_png = None
+        return self._cached_png
 
 
 def _bmp_to_png(bmp: bytes) -> bytes:

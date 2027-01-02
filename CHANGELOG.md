@@ -21,6 +21,13 @@ commits.
 ### Fixed
 
 - The device page keeps the model, firmware and serial number when Home Assistant restarts or the integration reloads while the dryer is off. If the dryer was off during setup, those fields fill in on the first successful poll.
+- Smart-plug and fallback sensors are converted from their own unit to W, kWh and °C. Before, a meter reporting Wh showed up as kWh, a thousand times too high. A source without a unit, or with one that cannot be converted, now gives no value. Statistics recorded earlier are not corrected.
+- The setup form keeps the host and name you typed when the connection fails.
+- The Display no longer shows an old screen without limit. If new pictures cannot be loaded, the last one stays for up to 5 minutes, then the Display is blank until the next one arrives.
+
+### Under the hood
+
+- Corrected outdated texts in the docs and in one log message.
 
 ## [v0.9.1] — 2026-11-28
 

@@ -36,8 +36,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await coordinator.async_config_entry_first_refresh()
     except ConfigEntryNotReady:
         _LOGGER.warning(
-            "BORA at %s not reachable at startup; entities will be "
-            "unavailable until the first successful poll",
+            "BORA at %s not reachable at startup; sensors keep their last "
+            "values and the operation reports Off until the first successful "
+            "poll",
             entry.data["host"],
         )
 
