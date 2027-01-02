@@ -60,12 +60,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if not fields:
             return
         registry = dr.async_get(hass)
-        device = registry.async_get_device(
-            identifiers={(DOMAIN, device_identifier(coordinator))}
-        )
-        if device is None:
-            return
-        registry.async_update_device(device.id, **fields)
+        identifier = (DOMAIN, device_identifier(coordinator))
+        for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
+            if identifier in device.identifiers:
+                registry.async_update_device(device.id, **fields)
+                return
 
     entry.async_on_unload(coordinator.async_add_listener(_async_fill_device_registry))
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
