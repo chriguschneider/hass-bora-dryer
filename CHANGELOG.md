@@ -14,18 +14,29 @@ commits.
 
 ## [Unreleased]
 
-### Changed
+## [v0.10.0-beta.1] — 2027-01-02
 
-- **New icon.** The integration has its own icon, laundry on a line, instead of the manufacturer's logo. It shows under *Settings → Devices & services* after a restart; if the old one stays, clear the browser cache.
+![Before and now: the integration has its own icon, and a meter that reports 1500 Wh shows as 1.5 kWh instead of 1500 kWh.](https://raw.githubusercontent.com/chriguschneider/hass-bora-dryer/master/images/icon-and-units.png)
 
-### Fixed
+**Values from your own sensors now show in the right unit.** If your smart plug counts in Wh, its energy no longer appears a thousand times too high. The device page also stays complete while the dryer is off. This is a beta for everybody who uses a smart plug or fallback sensors: in HACS, switch on beta versions for this integration to get it.
+
+**What you need to do:** restart Home Assistant after the update and check that the sensors you picked in the options have a unit. Did your meter report something other than kWh? Then see *Energy statistics* below.
+
+### Details
+
+#### Changed
+
+- **New icon.** The integration has its own icon, laundry on a line, instead of the manufacturer's logo. It shows under *Settings → Devices & services* after a restart, on Home Assistant 2026.3 or newer; if the old one stays, clear the browser cache.
+
+#### Fixed
 
 - The device page keeps the model, firmware and serial number when Home Assistant restarts or the integration reloads while the dryer is off. If the dryer was off during setup, those fields fill in on the first successful poll.
-- Smart-plug and fallback sensors are converted from their own unit to W, kWh and °C. Before, a meter reporting Wh showed up as kWh, a thousand times too high. A source without a unit, or with one that cannot be converted, now gives no value. Statistics recorded earlier are not corrected.
+- Smart-plug and fallback sensors are converted from their own unit to W, kWh and °C. Before, a meter reporting Wh showed up as kWh, a thousand times too high. A source without a unit, or with one that cannot be converted, is no longer used: the smart-plug sensors then show no value, and temperature and humidity keep their last one while the dryer is off. A humidity source has to report %.
+- **Energy statistics:** if your energy source reports Wh, MWh or another unit than kWh, the recorded values were wrong and are not corrected. The change of scale also shows up once as a jump in the energy statistics. You can correct it under *Developer tools → Statistics*.
 - The setup form keeps the host and name you typed when the connection fails.
 - The Display no longer shows an old screen without limit. If new pictures cannot be loaded, the last one stays for up to 5 minutes, then the Display is blank until the next one arrives.
 
-### Under the hood
+#### Under the hood
 
 - Corrected outdated texts in the docs and in one log message.
 
@@ -197,6 +208,7 @@ commits.
 - Initial release: status sensors, drying & filter-due binary sensors.
 
 [Unreleased]: https://github.com/chriguschneider/hass-bora-dryer/compare/v0.9.1...HEAD
+[v0.10.0-beta.1]: https://github.com/chriguschneider/hass-bora-dryer/compare/v0.9.1...v0.10.0-beta.1
 [v0.9.1]: https://github.com/chriguschneider/hass-bora-dryer/compare/v0.9.0...v0.9.1
 [v0.9.0]: https://github.com/chriguschneider/hass-bora-dryer/compare/v0.8.1...v0.9.0
 [v0.8.1]: https://github.com/chriguschneider/hass-bora-dryer/releases/tag/v0.8.1
