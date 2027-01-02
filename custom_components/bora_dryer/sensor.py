@@ -1,8 +1,10 @@
 """Sensor platform for the BORA dryer."""
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -14,6 +16,7 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
+    ATTR_UNIT_OF_MEASUREMENT,
     PERCENTAGE,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
@@ -26,6 +29,12 @@ from homeassistant.const import (
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.util.unit_conversion import (
+    BaseUnitConverter,
+    EnergyConverter,
+    PowerConverter,
+    TemperatureConverter,
+)
 
 from .const import (
     CONF_ENERGY_SENSOR,
@@ -177,6 +186,72 @@ MIRROR_SENSORS: tuple[BoraMirrorSensorDescription, ...] = (
 )
 
 
+# Device classes whose source values can be converted. Any other source
+# (humidity) has to report the target unit itself.
+_CONVERTERS: dict[SensorDeviceClass, type[BaseUnitConverter]] = {
+    SensorDeviceClass.TEMPERATURE: TemperatureConverter,
+    SensorDeviceClass.POWER: PowerConverter,
+    SensorDeviceClass.ENERGY: EnergyConverter,
+}
+
+# Converted energy keeps at least this many decimals. It feeds a
+# total_increasing statistic, and for factors like MJ -> kWh a precision that
+# follows the source's digits could make a rising total appear to fall.
+_MIN_ENERGY_DECIMALS = 6
+
+
+def _source_value(
+    hass: HomeAssistant,
+    entity_id: str,
+    description: SensorEntityDescription,
+) -> float | None:
+    """The state of a source entity in the unit of `description`.
+
+    None without a finite number or without a unit we can convert from:
+    guessing the unit would put wrong values into the long-term statistics.
+    """
+    state = hass.states.get(entity_id)
+    if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+        return None
+    try:
+        value = float(state.state)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(value):
+        return None
+
+    source_unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+    target_unit = description.native_unit_of_measurement
+    if source_unit == target_unit:
+        return value
+    converter = _CONVERTERS.get(description.device_class)
+    if (
+        converter is None
+        or not isinstance(source_unit, str)
+        or source_unit not in converter.VALID_UNITS
+    ):
+        return None
+    converted = converter.convert(value, source_unit, target_unit)
+    if not math.isfinite(converted):
+        return None
+
+    # Round to the resolution of the source, moved by the order of magnitude
+    # of the conversion (rounded towards more digits). This removes float
+    # noise without making the reading coarser than it was.
+    factor = converter.convert(1.0, source_unit, target_unit) - converter.convert(
+        0.0, source_unit, target_unit
+    )
+    decimals = -Decimal(state.state).as_tuple().exponent + math.ceil(
+        -math.log10(factor)
+    )
+    minimum = (
+        _MIN_ENERGY_DECIMALS
+        if description.device_class == SensorDeviceClass.ENERGY
+        else 0
+    )
+    return round(converted, max(decimals, minimum))
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -285,13 +360,7 @@ class BoraFallbackSensor(BoraSensor):
         return self.entity_description.value_fn(self.coordinator.data or {})
 
     def _external_value(self) -> float | None:
-        state = self.hass.states.get(self._source)
-        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-            return None
-        try:
-            return float(state.state)
-        except (TypeError, ValueError):
-            return None
+        return _source_value(self.hass, self._source, self.entity_description)
 
     @property
     def native_value(self) -> Any:
@@ -346,13 +415,7 @@ class BoraMirrorSensor(BoraEntity, SensorEntity):
 
     @property
     def native_value(self) -> float | None:
-        state = self.hass.states.get(self._source)
-        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-            return None
-        try:
-            return float(state.state)
-        except (TypeError, ValueError):
-            return None
+        return _source_value(self.hass, self._source, self.entity_description)
 
     @property
     def available(self) -> bool:

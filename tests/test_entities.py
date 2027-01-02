@@ -23,8 +23,10 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
 
 from custom_components.bora_dryer.const import (
     CONF_ENERGY_SENSOR,
+    CONF_HUMIDITY_SENSOR,
     CONF_POWER_SENSOR,
     CONF_POWER_SWITCH,
+    CONF_TEMPERATURE_SENSOR,
     DOMAIN,
 )
 
@@ -160,8 +162,10 @@ async def test_power_switch_and_mirror_sensors_wrap_the_smart_plug(
     hass: HomeAssistant, mock_device
 ) -> None:
     hass.states.async_set("switch.plug", STATE_ON)
-    hass.states.async_set("sensor.plug_power", "512.3")
-    hass.states.async_set("sensor.plug_energy", "12.5")
+    hass.states.async_set("sensor.plug_power", "512.3", {"unit_of_measurement": "W"})
+    hass.states.async_set(
+        "sensor.plug_energy", "12.5", {"unit_of_measurement": "kWh"}
+    )
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id=DEVICE_ID,
@@ -182,7 +186,7 @@ async def test_power_switch_and_mirror_sensors_wrap_the_smart_plug(
 
     # Follows the plug without a poll.
     hass.states.async_set("switch.plug", STATE_OFF)
-    hass.states.async_set("sensor.plug_power", "0.0")
+    hass.states.async_set("sensor.plug_power", "0.0", {"unit_of_measurement": "W"})
     await hass.async_block_till_done()
     assert hass.states.get(power_switch).state == STATE_OFF
     assert hass.states.get(entity_id(hass, "sensor", "power")).state == "0.0"
@@ -210,3 +214,95 @@ async def test_no_switch_without_a_configured_plug(
     registry = er.async_get(hass)
     assert registry.async_get_entity_id("switch", DOMAIN, f"{DEVICE_ID}_power") is None
     assert registry.async_get_entity_id("sensor", DOMAIN, f"{DEVICE_ID}_power") is None
+
+
+_SOURCES = {
+    "temperature": (CONF_TEMPERATURE_SENSOR, "sensor.source_temperature"),
+    "humidity": (CONF_HUMIDITY_SENSOR, "sensor.source_humidity"),
+    "power": (CONF_POWER_SENSOR, "sensor.source_power"),
+    "energy": (CONF_ENERGY_SENSOR, "sensor.source_energy"),
+}
+
+
+async def _setup_with_sources(
+    hass: HomeAssistant, switch_device, sources: dict[str, tuple[str, str | None]]
+) -> None:
+    """Set up with the device off, so that only the sources can give a value."""
+    options = {}
+    for key, (value, unit) in sources.items():
+        option, source = _SOURCES[key]
+        options[option] = source
+        attributes = {} if unit is None else {"unit_of_measurement": unit}
+        hass.states.async_set(source, value, attributes)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=DEVICE_ID,
+        data={"host": HOST, "name": "BORA"},
+        options=options,
+    )
+    entry.add_to_hass(hass)
+    switch_device(False)
+    await _setup(hass, entry)
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "unit", "expected"),
+    [
+        ("energy", "1500", "Wh", "1.5"),
+        ("energy", "12345.6", "Wh", "12.3456"),
+        ("energy", "1.5", "MWh", "1500.0"),
+        ("energy", "10", "MJ", "2.777778"),
+        ("power", "1.5", "kW", "1500.0"),
+        ("power", "0.0123", "kW", "12.3"),
+        ("temperature", "70.7", "°F", "21.5"),
+        ("temperature", "70", "°F", "21.1"),
+        ("temperature", "294.65", "K", "21.5"),
+        # Already in the target unit: passed through.
+        ("energy", "12.3456789", "kWh", "12.3456789"),
+        ("power", "512.34", "W", "512.34"),
+        ("temperature", "19.25", "°C", "19.25"),
+        ("humidity", "61", "%", "61.0"),
+    ],
+)
+async def test_source_values_are_converted(
+    hass: HomeAssistant,
+    switch_device,
+    key: str,
+    value: str,
+    unit: str,
+    expected: str,
+) -> None:
+    await _setup_with_sources(hass, switch_device, {key: (value, unit)})
+    assert hass.states.get(entity_id(hass, "sensor", key)).state == expected
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "unit"),
+    [
+        ("temperature", "19.0", None),
+        ("temperature", "19.0", "C"),
+        ("humidity", "61", None),
+        ("humidity", "61", "g/m³"),
+        ("power", "500", None),
+        ("power", "500", "VA"),
+        ("energy", "12", None),
+        ("energy", "12", "W"),
+        ("power", "nan", "W"),
+        ("power", "inf", "kW"),
+        ("energy", "1e308", "MWh"),
+        ("temperature", "warm", "°C"),
+    ],
+)
+async def test_source_without_usable_value_gives_none(
+    hass: HomeAssistant,
+    switch_device,
+    key: str,
+    value: str,
+    unit: str | None,
+) -> None:
+    await _setup_with_sources(hass, switch_device, {key: (value, unit)})
+    state = hass.states.get(entity_id(hass, "sensor", key)).state
+    # Fallbacks have nothing else to show while the device is off; the mirror
+    # sensors stay available without a value.
+    fallback = key in ("temperature", "humidity")
+    assert state == ("unavailable" if fallback else "unknown")
