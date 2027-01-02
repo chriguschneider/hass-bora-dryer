@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import io
+from types import SimpleNamespace
 from urllib.parse import parse_qs
 
+import aiohttp
 import pytest
 from homeassistant.components.camera import async_get_image
 from homeassistant.const import STATE_OFF, STATE_ON
@@ -156,6 +158,50 @@ async def test_camera_serves_the_lcd_as_png(
     assert image.content.startswith(b"\x89PNG\r\n\x1a\n")
     with Image.open(io.BytesIO(image.content)) as png:
         assert png.size == (4, 2)
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        {"exc": aiohttp.ClientConnectionError("busy")},
+        {"content": b"not a bitmap"},
+    ],
+    ids=["fetch fails", "conversion fails"],
+)
+async def test_camera_drops_a_picture_older_than_five_minutes(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_device: AiohttpClientMocker,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: dict,
+) -> None:
+    now = [1000.0]
+    # Only the camera's clock: the event loop keeps the real one.
+    monkeypatch.setattr(
+        "custom_components.bora_dryer.camera.time",
+        SimpleNamespace(monotonic=lambda: now[0]),
+    )
+    await _setup(hass, config_entry)
+    camera = hass.data["camera"].get_entity(entity_id(hass, "camera", "lcd"))
+
+    def _lcd(**response) -> None:
+        # Status pages keep answering; only LCD.BMP changes.
+        mock_device.clear_requests()
+        mock_device.get(f"http://{HOST}/LCD.BMP", **response)
+
+    _lcd(content=_bmp())
+    picture = await camera.async_camera_image()
+    assert picture is not None
+
+    _lcd(**failure)
+    now[0] += 300
+    assert await camera.async_camera_image() == picture
+    now[0] += 1
+    assert await camera.async_camera_image() is None
+    assert await camera.async_camera_image() is None
+
+    _lcd(content=_bmp())
+    assert await camera.async_camera_image() == picture
 
 
 async def test_power_switch_and_mirror_sensors_wrap_the_smart_plug(

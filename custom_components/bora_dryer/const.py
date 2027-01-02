@@ -33,3 +33,6 @@ DEFAULT_FILTER_NOTIFY = True
 
 # Camera caches the BMP→PNG conversion for this long.
 CAMERA_CACHE_SECONDS = 5
+# While new fetches fail, the last picture is shown for this long after it was
+# fetched; an older screen would misrepresent what the dryer is doing.
+CAMERA_STALE_SECONDS = 300
