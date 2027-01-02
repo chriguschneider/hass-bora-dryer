@@ -25,6 +25,10 @@ commits.
 - The setup form keeps the host and name you typed when the connection fails.
 - The Display no longer shows an old screen without limit. If new pictures cannot be loaded, the last one stays for up to 5 minutes, then the Display is blank until the next one arrives.
 
+### Under the hood
+
+- Corrected outdated texts in the docs and in one log message.
+
 ## [v0.9.1] — 2026-11-28
 
 ![The BORA logo looks the same as before; only the image files now come in the sizes Home Assistant expects.](https://raw.githubusercontent.com/chriguschneider/hass-bora-dryer/master/images/brand-logo-sizes.png)

@@ -93,10 +93,10 @@ All entities are grouped under a single **BORA** device.
 | Temperature | `sensor` | °C, room/intake temperature (optional external fallback when the BORA is offline) |
 | Humidity | `sensor` | %, relative humidity (optional external fallback when the BORA is offline) |
 | Filter operating hours | `sensor` | Hours since the last filter reset |
-| Filter remaining hours | `sensor` | Hours left until the maintenance threshold |
+| Filter remaining hours | `sensor` | Hours left until 300 h, where the device itself warns; the maintenance threshold option does not change it |
 | Filter usage | `sensor` | % of the filter interval consumed |
 | Filter maintenance due | `binary_sensor` | `on` when filter hours ≥ threshold (default 280; the machine warns at 300) |
-| Firmware version | `sensor` (diagnostic) | e.g. `V1.0.006` |
+| Firmware version | `sensor` (diagnostic) | e.g. `1.0.006` |
 | Display | `camera` | Live snapshot of the BORA's LCD |
 | Set clock from Home Assistant | `button` | Pushes HA's time to the dryer's clock |
 | Power | `switch` | Wraps the upstream smart plug (optional) |
@@ -195,9 +195,11 @@ instructions they attach are summarised here.
    or via the dryer's own access point (**Settings → WIFI → Konfiguration**
    on the display shows SSID, password and `192.168.4.1`).
 3. **Datei auswählen** → pick the `.bin` → **Start Upload**.
-4. A confirmation page appears, then the BORA reboots by itself. The
-   integration reports it unavailable for a minute and recovers on the next
-   poll.
+4. A confirmation page appears, then the BORA reboots by itself. If a poll
+   falls into the reboot, Operation reads `Off`, Drying is off and the other
+   sensors keep their last values (configured fallback sensors take over
+   temperature and humidity). The Display stays blank and *Set clock* is
+   unavailable until the next successful poll.
 
 Things to know before you press *Start Upload*:
 

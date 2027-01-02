@@ -152,6 +152,7 @@ custom_components/bora_dryer/
 ├── camera.py            # LCD.BMP -> PNG (Pillow, in the executor)
 ├── button.py            # set clock (date.html), the only write
 ├── switch.py            # wraps the configured smart-plug switch
+├── diagnostics.py       # diagnostics download, redacted
 ├── const.py             # DOMAIN, VERSION, constants
 ├── brand/               # icon.png, logo.png
 ├── strings.json / translations/
@@ -167,10 +168,10 @@ docs/upstream.md         # what is known about the device's HTTP interface
 ```
 
 Not there yet, compared with `repo-standard` (each needs its own issue,
-never a drive-by change): `diagnostics.py`, a `client.py` without Home
-Assistant imports (the parser lives in `coordinator.py`, the probe in
-`config_flow.py`, and both duplicate `RE_DEVICE_ID` / `RE_MODEL`: change
-them together), and `entry.runtime_data` instead of `hass.data[DOMAIN]`.
+never a drive-by change): a `client.py` without Home Assistant imports
+(the parser lives in `coordinator.py`, the probe in `config_flow.py`, and
+both duplicate `RE_DEVICE_ID` / `RE_MODEL`: change them together), and
+`entry.runtime_data` instead of `hass.data[DOMAIN]`.
 
 ### Non-negotiables
 
@@ -278,9 +279,11 @@ Lessons from real integrations; several shipped with every test green.
 - **Never block the event loop.** No synchronous I/O and no heavy parsing
   on the loop; the BMP → PNG conversion already runs in
   `hass.async_add_executor_job`.
-- **Diagnostics redact secrets and location.** When `diagnostics.py` is
-  added, everything goes through `async_redact_data` with the host and the
-  device id in `TO_REDACT`, and a test proves it.
+- **Diagnostics redact secrets and location.** In `diagnostics.py`,
+  structured data goes through `async_redact_data` with the host and the
+  device id in `TO_REDACT`, raw device pages through `_redact_raw`. Anything
+  new in the download needs the same, and a test in
+  `tests/test_diagnostics.py` proves it.
 - **The BORA's HTTP/1.0 server is fragile.** It drops connections under
   fast pacing and starves while drying (`tools/README.md`,
   `tools/probe_endpoints.py`). Do not add requests per poll or shorten the

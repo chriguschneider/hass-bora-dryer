@@ -85,10 +85,11 @@ feedback. A roadmap needs demand; this is how owners can show it.
 
 **Install**
 
-HACS → custom repository (category *Integration*):
-`https://github.com/chriguschneider/hass-bora-dryer` → install → restart → add the
+The integration is in the HACS default store, so no custom repository is needed:
+search HACS for **BORA Raumluft-Wäschetrockner** → download → restart → add the
 integration and enter your BORA's IP. Full entity list, options and a security note
-are in the README.
+are in the
+[README](https://github.com/chriguschneider/hass-bora-dryer#readme).
 
 Tested on a **BORA 410 (firmware V1.0.006)**; it should work across the whole 4xx
 series (408/410/415/420) since they share a controller. Running a different model?
