@@ -241,7 +241,9 @@ Releases are automated via tag push (`.github/workflows/release.yml`, ADR-0001):
    `git tag -a vX.Y.Z -m "what changed"`.
 4. **Push**: `git push origin vX.Y.Z`. The workflow verifies the tag
    against the manifest, extracts the notes, packages `bora_dryer.zip`
-   and creates the release. HACS reads it.
+   and creates the release. HACS reads it. A tag with a hyphen
+   (`v0.10.0-beta.1`) becomes a pre-release, which HACS offers only to users
+   who switched on beta versions.
 
 ### Testing
 

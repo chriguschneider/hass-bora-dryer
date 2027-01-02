@@ -51,7 +51,7 @@ def test_changelog_has_unreleased_section() -> None:
 
 
 def _headers(text: str) -> list[str]:
-    return re.findall(r"^## \[(v\d+\.\d+\.\d+)\]", text, re.MULTILINE)
+    return re.findall(r"^## \[(v\d+\.\d+\.\d+[^\]]*)\]", text, re.MULTILINE)
 
 
 def test_changelog_link_definitions_present() -> None:

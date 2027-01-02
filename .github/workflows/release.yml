@@ -186,8 +186,12 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
           TITLE: ${{ steps.title.outputs.title }}
         run: |
+          # A hyphen marks a pre-release (v1.2.0-beta.1): HACS offers it only to
+          # users who switched on beta versions.
+          pre=""
+          case "$TAG" in *-*) pre="--prerelease" ;; esac
           gh release create "$TAG" \
             --title "$TITLE" \
             --notes-file release-notes.md \
-            --verify-tag \
+            --verify-tag $pre \
             bora_dryer.zip
